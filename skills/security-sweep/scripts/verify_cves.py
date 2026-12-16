@@ -5,7 +5,7 @@ usage: verify_cves.py OUT [--offline] [--cache DIR] [--workers N]
 
 Writes OUT/verified.json ({id: {...}}) and OUT/verified.meta.json.
 An ID is judged only by what OSV returns for it — never by its shape.
-  exists true   OSV returned the record (or osv-scanner/govulncheck embedded it)
+  exists true   OSV returned the record directly or in package/scanner results
   exists false  OSV returned 404 (not proof the vulnerability is fictitious)
   exists null   network failure / offline with no OSV-sourced record
 KEV (CISA) and EPSS (FIRST) enrich CVE aliases; failures there never abort.
@@ -328,11 +328,11 @@ def main(argv=None):
     records, _ = load_raw(out)
     ids = vuln_ids(records)
 
-    # Records osv-scanner / govulncheck already embedded (they come from OSV).
+    # These sources embed records acquired from OSV during collection or import.
     embedded, alias_index = {}, {}
     for r in records:
         rec = r.get("record")
-        if r["source"] in ("osv-scanner", "govulncheck") and isinstance(rec, dict) and rec.get("id"):
+        if r["source"] in ("osv-scanner", "govulncheck", "inventory") and isinstance(rec, dict) and rec.get("id"):
             embedded.setdefault(r["id"], rec)
             for a in as_list(rec.get("aliases")):
                 alias_index.setdefault(str(a), rec)

@@ -223,8 +223,11 @@ python3 scripts/inventory.py collect --host 4090-gpu --venv /home/user/venv1 --o
 
 # [로컬 머신 실행] 가져온 인벤토리를 OSV API에 질의하여 취약점 판정
 python3 scripts/inventory.py import inventory.json --out ./weekly-out
+python3 scripts/verify_cves.py ./weekly-out --offline
 python3 scripts/report.py ./weekly-out
 ```
+
+인벤토리 가져오기는 수집된 PyPI 패키지 이름과 버전을 OSV에 질의합니다. GitHub 저장소에만 게시된 보안 권고나 이미지 태그는 이 단계의 입력 범위 밖입니다. `inventory.coverage.json`에서 조회 실패를 확인할 수 있습니다.
 
 ### 3. 주간 변경 추적 & 메신저 알림 (Discord / Slack)
 단순한 취약점 건수만 비교하면 네트워크 장애로 인한 누락을 "해결"로 오인하기 쉽습니다. `operations.py`는 실제 점검 범위(`coverage.json`)와 결합하여 **신규 유입(`new`), 해결 확인(`resolved`), 미점검(`not_observed`)**을 정밀하게 구분합니다:
@@ -421,7 +424,7 @@ shellcheck skills/security-sweep/scripts/*.sh test/*.sh
 
 <details><summary><b>네트워크가 없는 CI에서도 되나요?</b></summary>
 
-`verify_cves.py --offline`을 쓰면 osv-scanner 출력에 포함된 OSV 레코드와 캐시만 사용합니다. 이 경우 trivy만 보고한 ID는 "미검증"으로 남습니다.
+`verify_cves.py --offline`을 쓰면 스캔 또는 인벤토리 가져오기 결과에 포함된 OSV 레코드와 캐시만 사용합니다. 이 경우 trivy만 보고한 ID는 "미검증"으로 남습니다.
 </details>
 
 <details><summary><b>고쳐 주지는 않나요?</b></summary>
