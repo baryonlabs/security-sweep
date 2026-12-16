@@ -13,7 +13,8 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import ID_RE, mask_secrets, norm_pkg, write_json
+from _common import GITHUB_ADVISORY_SOURCE, ID_RE, mask_secrets, norm_pkg, write_json
+from github_advisories import REPOSITORY, Snapshot
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_PACKAGES = 100000
@@ -178,8 +179,47 @@ def query_package(name, version):
         payload["page_token"] = token
 
 
-def import_inventory(doc, out, offline=False, query=None):
+def match_github_inventory(env, entry, snapshot, cache):
+    matches = []
+    if env["status"] != "inventory-only":
+        return matches
+    if env["ecosystem"] != "PyPI":
+        entry.update(status="unsupported", reason="GitHub snapshot importer supports PyPI only")
+    elif snapshot is None:
+        entry.update(status="failed", reason="GitHub snapshot could not be read or decoded")
+    else:
+        unsupported = 0
+        for pkg in env["packages"]:
+            pair = (norm_pkg("pypi", pkg["name"]), pkg["version"])
+            if pair not in cache:
+                cache[pair] = snapshot.match(*pair)
+            vulns, skipped = cache[pair]
+            unsupported += skipped
+            entry["queried_count"] += not skipped
+            if vulns:
+                matches.append({"package": {"name": pair[0], "version": pair[1], "ecosystem": "PyPI"},
+                                "vulnerabilities": vulns})
+        entry.update(snapshot_sha256=snapshot.sha256, unsupported_ranges=unsupported,
+                     invalid_records=snapshot.invalid_records)
+        if snapshot.invalid_records or unsupported:
+            entry.update(status="failed" if snapshot.invalid_records else "unsupported",
+                         reason="partial GitHub snapshot coverage: %d invalid records, %d unsupported comparisons"
+                         % (snapshot.invalid_records, unsupported))
+        else:
+            entry.update(status="scanned", scope_complete=True,
+                         reason="collected packages matched against the supplied GitHub snapshot")
+    return matches
+
+
+def import_inventory(doc, out, offline=False, query=None, github_advisories=None):
     validate(doc)
+    snapshot = None
+    if github_advisories:
+        repository, path = github_advisories
+        try:
+            snapshot = Snapshot(repository, read_regular(path))
+        except (OSError, ValueError, RecursionError):
+            pass  # The per-source coverage entry records this failure.
     out = Path(out)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise ValueError("import requires a new or empty output directory (prevents stale findings)")
@@ -187,7 +227,7 @@ def import_inventory(doc, out, offline=False, query=None):
     raw = out / "raw" / "inventory"
     raw.mkdir(parents=True)
     query = query or query_package
-    entries, cache = [], {}
+    entries, cache, github_cache = [], {}, {}
     started = now()
     for env in doc["environments"]:
         identity = doc["host"] + "\0" + env["ecosystem"] + "\0" + env["path"]
@@ -199,6 +239,14 @@ def import_inventory(doc, out, offline=False, query=None):
                  "status": env["status"], "reason": "collection incomplete",
                  "collected_at": doc["collected_at"], "scope_complete": False,
                  "package_count": len(env["packages"]), "queried_count": 0}
+        if github_advisories:
+            github_entry = dict(entry, component=entry["component"] + ":github:" + repository,
+                                repository=repository)
+            github_matches = match_github_inventory(env, github_entry, snapshot, github_cache)
+            payload = {"schema_version": 1, "host": doc["host"], "name": name, "environment": env["path"],
+                       "source": GITHUB_ADVISORY_SOURCE, "repository": repository, "packages": github_matches}
+            write_json(str(raw / (key + "-github.json")), payload)
+            entries.append(github_entry)
         matches = []
         if env["status"] == "inventory-only":
             if env["ecosystem"] != "PyPI":
@@ -254,6 +302,8 @@ def main(argv=None):
     imp.add_argument("inventory")
     imp.add_argument("--out", required=True, help="new or empty output directory")
     imp.add_argument("--offline", action="store_true")
+    imp.add_argument("--github-advisories", metavar="OWNER/REPO=FILE",
+                     help="also match a public GitHub repository advisory snapshot (gh api --paginate --slurp)")
     args = parser.parse_args(argv)
     try:
         if args.command == "collect":
@@ -263,7 +313,13 @@ def main(argv=None):
             write_json(args.output, doc)
             return 2 if any(e["status"] != "inventory-only" for e in doc["environments"]) else 0
         doc = validate(json.loads(read_regular(args.inventory)))
-        coverage = import_inventory(doc, args.out, args.offline)
+        github_advisories = None
+        if args.github_advisories:
+            repository, _, path = args.github_advisories.partition("=")
+            if not REPOSITORY.fullmatch(repository) or repository.endswith(("/.", "/..")) or not path:
+                raise ValueError("--github-advisories requires OWNER/REPO=FILE")
+            github_advisories = (repository, path)
+        coverage = import_inventory(doc, args.out, args.offline, github_advisories=github_advisories)
         return 2 if any(e["status"] != "scanned" for e in coverage["entries"]) else 0
     except (OSError, ValueError) as exc:
         print("inventory: " + mask_secrets(str(exc)), file=sys.stderr)
