@@ -33,7 +33,8 @@ def text(value, field, limit=4096):
 
 def read_regular(path, limit=MAX_BYTES):
     """Reject links and special files; bound reads even if the file grows."""
-    flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    flags |= getattr(os, "O_BINARY", 0)
     fd = os.open(path, flags)
     with os.fdopen(fd, "rb") as fh:
         if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
@@ -146,21 +147,35 @@ def validate(doc):
 
 
 def query_package(name, version):
-    body = json.dumps({"package": {"ecosystem": "PyPI", "name": name}, "version": version}).encode()
-    req = urllib.request.Request(OSV_QUERY, data=body, headers={"Content-Type": "application/json",
-                                 "User-Agent": "security-sweep/inventory"}, method="POST")
-    with urllib.request.urlopen(req, timeout=15) as response:
-        raw = response.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("OSV response exceeds limit")
-    doc = json.loads(raw)
-    if not isinstance(doc, dict) or not isinstance(doc.get("vulns", []), list):
-        raise ValueError("invalid OSV query response")
-    vulns = doc.get("vulns", [])
-    for vuln in vulns:
-        if not isinstance(vuln, dict) or not isinstance(vuln.get("id"), str) or not ID_RE.fullmatch(vuln["id"]):
-            raise ValueError("invalid OSV advisory")
-    return vulns
+    payload = {"package": {"ecosystem": "PyPI", "name": name}, "version": version}
+    headers = {"Content-Type": "application/json", "User-Agent": "security-sweep/inventory"}
+    remaining = MAX_BYTES
+    matches, seen_tokens = [], set()
+    while True:
+        req = urllib.request.Request(OSV_QUERY, data=json.dumps(payload).encode(),
+                                     headers=headers, method="POST")
+        with urllib.request.urlopen(req, timeout=15) as response:
+            raw = response.read(remaining + 1)
+        remaining -= len(raw)
+        if remaining < 0:
+            raise ValueError("OSV response exceeds limit")
+        doc = json.loads(raw)
+        if not isinstance(doc, dict) or (doc and not {"vulns", "next_page_token"} & doc.keys()):
+            raise ValueError("invalid OSV query response")
+        vulns = doc.get("vulns", [])
+        if not isinstance(vulns, list):
+            raise ValueError("invalid OSV advisory list")
+        for vuln in vulns:
+            if not isinstance(vuln, dict) or not isinstance(vuln.get("id"), str) or not ID_RE.fullmatch(vuln["id"]):
+                raise ValueError("invalid OSV advisory")
+        matches.extend(vulns)
+        token = doc.get("next_page_token", "")
+        if not isinstance(token, str) or token in seen_tokens:
+            raise ValueError("invalid OSV page token")
+        if not token:
+            return matches
+        seen_tokens.add(token)
+        payload["page_token"] = token
 
 
 def import_inventory(doc, out, offline=False, query=None):
@@ -206,8 +221,8 @@ def import_inventory(doc, out, offline=False, query=None):
                     except (OSError, ValueError):
                         errors += 1
                 entry.update(status="failed" if errors else "scanned", scope_complete=not errors,
-                             reason=("%d package queries failed" % errors if errors else
-                                     "all collected packages queried; coverage limited to exported metadata"))
+                             reason=("%d OSV package queries failed" % errors if errors else
+                                     "all collected packages queried against OSV within the exported inventory"))
         payload = {"schema_version": 1, "host": doc["host"], "name": name,
                    "environment": env["path"], "source": "osv-inventory", "packages": matches,
                    "query_endpoint": OSV_QUERY, "queried_at": started}
