@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "observations": [
+    {
+      "scope": "database",
+      "asset": "db-example",
+      "ecosystem": "db",
+      "package": "example-db",
+      "role": "deployed",
+      "kind": "detected",
+      "version": "10.1",
+      "advisory": "EX-DB-001",
+      "observed_at": "2026-01-11T12:00:00Z",
+      "source": "https://evidence.example.invalid/db-export",
+      "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "scope": "database",
+      "asset": "db-example",
+      "ecosystem": "db",
+      "package": "Example-DB",
+      "role": "deployed",
+      "kind": "detected",
+      "version": "10.1",
+      "advisory": "EX-DB-ALIAS",
+      "observed_at": "2026-01-11T12:00:00Z",
+      "source": "https://evidence.example.invalid/db-confirmation"
+    },
+    {
+      "scope": "database",
+      "asset": "db-example",
+      "ecosystem": "db",
+      "package": "example-db",
+      "role": "candidate",
+      "kind": "inventory",
+      "version": "10.2",
+      "observed_at": "2026-01-12T12:00:00Z",
+      "source": "https://evidence.example.invalid/db-candidate-sbom"
+    },
+    {
+      "scope": "network",
+      "asset": "edge-example",
+      "ecosystem": "firmware",
+      "package": "example-os",
+      "role": "deployed",
+      "kind": "no_match",
+      "version": "5.4",
+      "advisory": "EX-NET-001",
+      "observed_at": "2026-01-11T12:00:00Z",
+      "source": "https://evidence.example.invalid/network-export"
+    },
+    {
+      "scope": "network",
+      "asset": "edge-unscanned",
+      "ecosystem": "firmware",
+      "package": "example-os",
+      "role": "deployed",
+      "kind": "inventory",
+      "version": "5.4",
+      "observed_at": "2026-01-11T12:00:00Z",
+      "source": "https://evidence.example.invalid/network-inventory"
+    },
+    {
+      "scope": "network",
+      "asset": "edge-unscanned",
+      "ecosystem": "firmware",
+      "package": "example-os",
+      "role": "deployed",
+      "kind": "tracked",
+      "advisory": "EX-NET-001",
+      "source": "https://evidence.example.invalid/applicability-review"
+    },
+    {
+      "scope": "image",
+      "asset": "image-example",
+      "ecosystem": "npm",
+      "package": "example-widget",
+      "role": "deployed",
+      "kind": "detected",
+      "version": "3.0",
+      "advisory": "EX-APP-001",
+      "observed_at": "2026-01-11T12:00:00Z",
+      "source": "https://evidence.example.invalid/image-baseline"
+    },
+    {
+      "scope": "image",
+      "asset": "image-example",
+      "ecosystem": "npm",
+      "package": "example-widget",
+      "role": "deployed",
+      "kind": "remediated",
+      "version": "3.1",
+      "advisory": "EX-APP-001",
+      "observed_at": "2026-01-12T12:00:00Z",
+      "source": "https://evidence.example.invalid/image-release-proof"
+    },
+    {
+      "scope": "image",
+      "asset": "image-example",
+      "ecosystem": "npm",
+      "package": "example-widget",
+      "role": "deployed",
+      "kind": "no_match",
+      "version": "3.1",
+      "advisory": "EX-APP-001",
+      "observed_at": "2026-01-13T12:00:00Z",
+      "source": "https://evidence.example.invalid/image-rescan"
+    },
+    {
+      "scope": "image",
+      "asset": "image-example",
+      "ecosystem": "npm",
+      "package": "example-widget",
+      "role": "upstream",
+      "kind": "reference",
+      "version": "4.0",
+      "advisory": "EX-APP-001",
+      "source": "https://evidence.example.invalid/public-reference"
+    },
+    {
+      "scope": "database",
+      "asset": "inventory-only",
+      "ecosystem": "db",
+      "package": "example-db",
+      "role": "deployed",
+      "kind": "inventory",
+      "version": "10.2",
+      "source": "https://evidence.example.invalid/db-inventory"
+    }
+  ]
+}

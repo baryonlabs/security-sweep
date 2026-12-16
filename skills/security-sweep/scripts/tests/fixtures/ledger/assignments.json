@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "assignments": [
+    {
+      "scope": "database",
+      "asset": "db-example",
+      "ecosystem": "db",
+      "package": "example-db",
+      "advisory": "EX-DB-ALIAS",
+      "workflow_status": "scheduled",
+      "confirmed_owner": "Example Database Team",
+      "due_date": "2026-01-20",
+      "source": "https://assignments.example.invalid/db"
+    }
+  ]
+}

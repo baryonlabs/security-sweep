@@ -448,6 +448,8 @@ shellcheck skills/security-sweep/scripts/*.sh test/*.sh
 
 Install: `/plugin marketplace add baryonlabs/security-sweep`, then `/plugin install security-sweep@baryonlabs-security`. Read-only by default; nothing is ever installed on servers.
 
+The [offline remediation ledger](docs/remediation-ledger.md) reconciles sweep findings, exported asset evidence, advisory metadata and assignments into a CSV for tracking open remediation work.
+
 ## License
 
 [MIT](LICENSE) © 2026 Baryon Labs

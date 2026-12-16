@@ -1,0 +1,14 @@
+[
+  {
+    "target": "image",
+    "name": "candidate-example",
+    "path_or_host": "candidate-example",
+    "kind": "vuln",
+    "ecosystem": "npm",
+    "package": "example-widget",
+    "id": "EX-APP-001",
+    "version": "3.0",
+    "fixed": "3.1",
+    "source": "synthetic-scanner"
+  }
+]
