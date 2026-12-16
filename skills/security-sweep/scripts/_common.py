@@ -15,6 +15,7 @@ import tempfile
 
 SEVERITIES = ("critical", "high", "medium", "low", "unknown")
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
+GITHUB_ADVISORY_SOURCE = "github-repository-advisory"
 
 EXCLUDE_DIRS = {"node_modules", "deps", "_build", "vendor", ".venv", "venv",
                 "target", "dist", "build", ".git"}
@@ -330,6 +331,7 @@ def parse_inventory(path):
     host = str(data.get("host") or "")
     name = str(data.get("name") or host)
     env_path = str(data.get("environment") or "")
+    from_github = data.get("source") == GITHUB_ADVISORY_SOURCE
     for pk in as_list(data.get("packages")):
         pk = as_dict(pk)
         pinfo = as_dict(pk.get("package"))
@@ -348,10 +350,10 @@ def parse_inventory(path):
                 id=vid, aliases=list(dict.fromkeys(aliases)),
                 package=pkg_name, version=pkg_ver, ecosystem=eco,
                 fixed_candidates=record_fixed(v, eco, pkg_name),
-                severity=sev, source="inventory",
+                severity=sev, source=GITHUB_ADVISORY_SOURCE if from_github else "inventory",
                 location=env_path,
                 message=str(v.get("summary") or str(v.get("details", ""))[:160]),
-                record=v))
+                record=v, advisory_evidence=as_dict(v.get("advisory_evidence")) if from_github else {}))
     return out
 
 def parse_trivy(path, target, name, path_or_host):

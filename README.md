@@ -227,7 +227,19 @@ python3 scripts/verify_cves.py ./weekly-out --offline
 python3 scripts/report.py ./weekly-out
 ```
 
-인벤토리 가져오기는 수집된 PyPI 패키지 이름과 버전을 OSV에 질의합니다. GitHub 저장소에만 게시된 보안 권고나 이미지 태그는 이 단계의 입력 범위 밖입니다. `inventory.coverage.json`에서 조회 실패를 확인할 수 있습니다.
+인벤토리 가져오기는 기본적으로 수집된 PyPI 패키지 이름과 버전을 OSV에 질의합니다. 이미지 태그는 패키지 버전으로 사용되지 않습니다. `inventory.coverage.json`에서 조회 실패를 확인할 수 있습니다.
+
+GitHub 저장소에 게시된 PyPI 보안 권고도 선택적으로 가져올 수 있습니다. 아래 명령은 공개 권고의 모든 페이지를 저장한 뒤 설치된 패키지 메타데이터와 대조합니다. 첫 명령이 성공한 경우에만 가져오기를 실행하세요.
+
+```bash
+gh api --paginate --slurp 'repos/vllm-project/vllm/security-advisories?state=published&per_page=100' > advisories.json
+python3 scripts/inventory.py import inventory.json --out ./github-out \
+  --github-advisories vllm-project/vllm=advisories.json --offline
+python3 scripts/verify_cves.py ./github-out --offline
+python3 scripts/report.py ./github-out
+```
+
+이 입력은 지정한 저장소의 공개 권고 스냅샷으로 범위가 제한됩니다. 설치 버전과 권고 범위는 숫자로 구성된 정식 릴리스만 지원하며, 명시적인 상한 또는 일치 조건이 필요합니다. 해석할 수 없는 항목은 `inventory.coverage.json`에 불완전한 범위로 표시합니다. `findings.json`에는 권고 URL, 영향 범위, 스냅샷 SHA-256이 기록됩니다. `--offline`은 OSV 조회를 생략하므로 GitHub 권고를 찾았더라도 가져오기는 종료 코드 2로 불완전한 전체 범위를 표시합니다. 두 소스를 함께 사용하려면 `--offline`을 빼고 가져오세요.
 
 ### 3. 주간 변경 추적 & 메신저 알림 (Discord / Slack)
 단순한 취약점 건수만 비교하면 네트워크 장애로 인한 누락을 "해결"로 오인하기 쉽습니다. `operations.py`는 실제 점검 범위(`coverage.json`)와 결합하여 **신규 유입(`new`), 해결 확인(`resolved`), 미점검(`not_observed`)**을 정밀하게 구분합니다:

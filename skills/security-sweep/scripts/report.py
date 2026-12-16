@@ -20,13 +20,14 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import (OSV_ECOSYSTEMS, SEV_RANK, as_dict, as_list, load_json, load_raw, load_targets,  # noqa: E402
+from _common import (GITHUB_ADVISORY_SOURCE, OSV_ECOSYSTEMS, SEV_RANK, as_dict, as_list, load_json, load_raw, load_targets,  # noqa: E402
                      load_tools, mask_secrets, norm_pkg, norm_sev, norm_version,
                      pick_fixed, record_fixed, version_key, warn, write_json)
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 REACH_RANK = {"called": 0, "imported": 1, "unknown": 2, "not-imported": 3, "n/a": 4}
-SOURCE_PREF = {"osv-scanner": 0, "govulncheck": 1, "mix_audit": 2, "trivy": 3}
+SOURCE_PREF = {"osv-scanner": 0, "govulncheck": 1, "mix_audit": 2, "trivy": 3,
+               "inventory": 4, GITHUB_ADVISORY_SOURCE: 5}
 TARGET_LABEL = {"project": "프로젝트", "server": "서버", "image": "이미지"}
 KIND_LABEL = {"vuln": "취약 의존성", "secret": "비밀값", "misconfig": "설정 오류", "code": "코드 패턴"}
 EPSS_THRESHOLD = 0.1
@@ -194,6 +195,9 @@ def build_findings(out):
              "source": ", ".join(dict.fromkeys(m["source"] for m in members)),
              "location": ", ".join(dict.fromkeys(m["location"] for m in members if m["location"])),
              "message": mask_secrets(str(summary))[:300]}
+        evidence = [m["advisory_evidence"] for m in members if m.get("advisory_evidence")]
+        if evidence:
+            f["advisory_evidence"] = evidence
         f["priority"] = priority(f)
         findings.append(f)
 
