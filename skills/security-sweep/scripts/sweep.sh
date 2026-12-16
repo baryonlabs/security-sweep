@@ -103,8 +103,6 @@ fi
 # tool_row TOOL STATUS NOTE — one short line; O_APPEND keeps parallel writers intact.
 tool_row() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" | tr -d '\r' >>"$TOOLS"; }
 
-safe_name() { printf '%s' "$1" | LC_ALL=C sed 's/[^A-Za-z0-9._-]/_/g'; }
-
 # Preserve exact source identity in the journal; artifact names additionally use
 # a digest so different users/hosts/tags cannot overwrite each other's results.
 artifact_name() {
